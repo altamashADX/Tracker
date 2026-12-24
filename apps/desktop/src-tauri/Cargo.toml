@@ -1,0 +1,8 @@
+[package]
+name = "tracker-desktop"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+
+[dependencies]
+# Native Tauri 2 runtime & SQLite/notification plugins will be enabled in Phase 1 native packaging validation.

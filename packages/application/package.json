@@ -1,0 +1,27 @@
+{
+  "name": "@tracker/application",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@tracker/contracts": "workspace:*",
+    "@tracker/database": "workspace:*",
+    "@tracker/domain": "workspace:*",
+    "@tracker/event-engine": "workspace:*",
+    "@tracker/priority-engine": "workspace:*",
+    "@tracker/repositories": "workspace:*",
+    "@tracker/scheduling-engine": "workspace:*",
+    "@tracker/task-engine": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
