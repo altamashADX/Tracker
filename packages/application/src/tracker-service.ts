@@ -1176,6 +1176,10 @@ export class TrackerService {
     await this.store.restoreSnapshot(sample);
   }
 
+  async applySyncedSnapshot(snapshot: TrackerSnapshotData): Promise<void> {
+    await this.store.restoreSnapshot(snapshot);
+  }
+
   async clearWorkspace(): Promise<void> {
     const current = await this.store.getProfile();
     const empty = createEmptySnapshot(current.timezone);

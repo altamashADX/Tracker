@@ -11,6 +11,7 @@ export default defineConfig({
       "@tracker/priority-engine": path.resolve(__dirname, "packages/priority-engine/src/index.ts"),
       "@tracker/task-engine": path.resolve(__dirname, "packages/task-engine/src/index.ts"),
       "@tracker/scheduling-engine": path.resolve(__dirname, "packages/scheduling-engine/src/index.ts"),
+      "@tracker/sync-engine": path.resolve(__dirname, "packages/sync-engine/src/index.ts"),
       "@tracker/event-engine": path.resolve(__dirname, "packages/event-engine/src/index.ts"),
       "@tracker/application": path.resolve(__dirname, "packages/application/src/index.ts"),
     },

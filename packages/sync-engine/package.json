@@ -1,0 +1,26 @@
+{
+  "name": "@tracker/sync-engine",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./supabase": {
+      "types": "./dist/supabase-adapter.d.ts",
+      "import": "./dist/supabase-adapter.js"
+    }
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.8",
+    "@tracker/database": "workspace:*",
+    "@tracker/domain": "workspace:*"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}

@@ -39,7 +39,7 @@ export function FocusCocoonOverlay({
   return (
     <div className="focus-overlay" role="dialog" aria-modal="true" aria-label="Focus Cocoon">
       <div className="focus-left">
-        <img src={focusCocoonImg} alt="" className="focus-bg" />
+        <img src={focusCocoonImg} alt="" className="focus-bg" onError={(e) => { e.currentTarget.style.display = "none"; }} />
         <div className="focus-scrim" />
         <div style={{ position: "relative", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span className="mission-kicker">FOCUS COCOON</span>
@@ -525,6 +525,60 @@ export function UniversalCommandModal({
             </button>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function SyncConflictModal({
+  localTasksCount,
+  remoteTasksCount,
+  remoteRevision,
+  remoteUpdatedAt,
+  onKeepLocal,
+  onUseRemote,
+  onExportBackup,
+}: {
+  localTasksCount: number;
+  remoteTasksCount: number;
+  remoteRevision: number;
+  remoteUpdatedAt: string;
+  onKeepLocal: () => void;
+  onUseRemote: () => void;
+  onExportBackup: () => void;
+}) {
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-label="Sync Conflict">
+      <div className="modal" style={{ maxWidth: 520 }}>
+        <div className="card-head">
+          <div>
+            <span className="tag alert" style={{ marginBottom: 8 }}>Sync Conflict</span>
+            <h2 className="card-title">Two devices diverged</h2>
+            <p className="space-sub">
+              Tracker paused sync so nothing gets silently overwritten. Choose which workspace version to keep.
+            </p>
+          </div>
+        </div>
+
+        <div className="diff-grid">
+          <div className="diff-col">
+            <div className="mono-meta" style={{ fontWeight: 600, marginBottom: 6 }}>This Device (Local)</div>
+            <div style={{ fontSize: 13.5 }}>{localTasksCount} task record(s)</div>
+          </div>
+          <div className="diff-col">
+            <div className="mono-meta" style={{ fontWeight: 600, marginBottom: 6 }}>Cloud (Rev {remoteRevision})</div>
+            <div style={{ fontSize: 13.5 }}>{remoteTasksCount} task record(s)</div>
+            <div className="mono-meta" style={{ marginTop: 4 }}>{remoteUpdatedAt.slice(0, 16).replace("T", " ")}</div>
+          </div>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 14 }}>
+          <button className="btn btn-primary" onClick={onKeepLocal}>Keep Local</button>
+          <button className="btn" onClick={onUseRemote}>Use Cloud</button>
+        </div>
+        <button className="btn btn-sm" style={{ width: "100%", marginTop: 10 }} onClick={onExportBackup}>
+          Download Local Backup First (SHA-256)
+        </button>
       </div>
     </div>
   );

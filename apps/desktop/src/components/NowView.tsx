@@ -107,7 +107,7 @@ export function NowView({
       )}
 
       <section className="hero-banner" aria-label="Daily greeting">
-        <img src={heroMountainsImg} alt="" className="hero-bg-img" />
+        <img src={heroMountainsImg} alt="" className="hero-bg-img" onError={(e) => { e.currentTarget.style.display = "none"; }} />
         <div className="hero-overlay" />
         <div className="hero-content">
           <h1 className="hero-title">
@@ -161,7 +161,7 @@ export function NowView({
             <div className="now-left">
               {mission ? (
                 <article className="mission-card" aria-label="Current mission">
-                  <img src={missionGeometryImg} alt="" className="mission-art" />
+                  <img src={missionGeometryImg} alt="" className="mission-art" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                   <span className="mission-kicker">CURRENT MISSION</span>
                   <div className="mission-body">
                     <h2 className="mission-title">{mission.title}</h2>

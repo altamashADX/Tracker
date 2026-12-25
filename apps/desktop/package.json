@@ -16,6 +16,7 @@
     "@tracker/domain": "workspace:*",
     "@tracker/scheduling-engine": "workspace:*",
     "@tracker/shared-ui": "workspace:*",
+    "@tracker/sync-engine": "workspace:*",
     "@tracker/task-engine": "workspace:*",
     "lucide-react": "^0.525.0",
     "react": "^19.1.0",

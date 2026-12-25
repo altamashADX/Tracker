@@ -19,16 +19,20 @@ import {
   FocusCocoonOverlay,
   PlanDiffModal,
   RecoveryLoopModal,
+  SyncConflictModal,
   TaskDetailModal,
   UniversalCommandModal,
 } from "./components/Overlays";
 import { SettingsView } from "./components/SettingsView";
+import { usePwa } from "./lib/usePwa";
+import { useSupabaseSync } from "./lib/useSync";
 import { todayISO, useTracker } from "./lib/useTracker";
 
 type SpaceTab = "now" | "flow" | "atlas" | "assistant" | "settings";
 
 export function App() {
   const { ready, service, snapshot, stats, dayReplay, storageError, refresh } = useTracker();
+  const pwa = usePwa();
   const [tab, setTab] = useState<SpaceTab>("now");
   const [commandOpen, setCommandOpen] = useState(false);
   const [replayOpen, setReplayOpen] = useState(false);
@@ -44,6 +48,17 @@ export function App() {
     setToast(msg);
     window.setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
   };
+
+  const sync = useSupabaseSync({
+    snapshot,
+    isOnline: pwa.isOnline,
+    applyPulledSnapshot: async (pulled) => {
+      if (!service) return;
+      await service.applySyncedSnapshot(pulled);
+      await refresh();
+    },
+    onNotice: showToast,
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,14 +215,61 @@ export function App() {
           <button className={`nav-btn ${tab === "settings" ? "active" : ""}`} id="nav-settings" onClick={() => setTab("settings")}>
             <span className="nav-btn-left"><Settings size={15} /> Settings</span>
           </button>
-          <button className="privacy-pill" onClick={() => setTab("settings")}>
-            <span className="privacy-dot" />
-            <span>Local-first · Cloud AI Off</span>
+          <button className="privacy-pill" onClick={() => setTab("settings")} id="sidebar-sync-pill">
+            <span
+              className="privacy-dot"
+              style={{
+                background:
+                  sync.status === "conflict" || sync.status === "revoked" || sync.status === "error"
+                    ? "var(--tr-alert)"
+                    : sync.status === "synced"
+                      ? "var(--tr-accent)"
+                      : sync.status === "syncing"
+                        ? "var(--tr-ai)"
+                        : "var(--tr-text-muted)",
+              }}
+            />
+            <span>
+              {sync.status === "synced"
+                ? "Synced · Cloud AI Off"
+                : sync.status === "syncing"
+                  ? "Syncing…"
+                  : sync.status === "offline"
+                    ? "Offline · Cached locally"
+                    : sync.status === "conflict"
+                      ? "Sync conflict!"
+                      : "Local-first · Cloud AI Off"}
+            </span>
           </button>
         </div>
       </aside>
 
       <main className="main-pane">
+        <div className="mobile-topbar">
+          <div className="brand" style={{ padding: 0, fontSize: 16 }}>
+            <TrackerLogo size={20} />
+            <span>
+              TRACKER<span className="brand-dot">.</span>
+            </span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <button
+              className="icon-btn"
+              aria-label="Capture or Search"
+              onClick={() => setCommandOpen(true)}
+            >
+              <Search size={16} />
+            </button>
+            <button
+              className="icon-btn"
+              aria-label="Settings and Sync"
+              onClick={() => setTab("settings")}
+            >
+              <Settings size={16} />
+            </button>
+          </div>
+        </div>
+
         {storageError && (
           <div style={{ marginBottom: 14, padding: 10, borderRadius: "var(--tr-radius-sm)", background: "var(--tr-alert-soft)", border: "1px solid var(--tr-alert)", color: "var(--tr-alert)", fontSize: 12 }}>
             {storageError}
@@ -322,6 +384,8 @@ export function App() {
           <SettingsView
             snapshot={snapshot}
             stats={stats}
+            pwa={pwa}
+            sync={sync}
             onUpdateProfile={async (patch) => {
               await service.updateProfile(patch);
               await refresh();
@@ -432,6 +496,18 @@ export function App() {
             setRecoveryTaskId(detailTask.id);
           }}
           onToggleComplete={() => void handleToggleComplete(detailTask)}
+        />
+      )}
+
+      {sync.conflict && (
+        <SyncConflictModal
+          localTasksCount={sync.conflict.localSnapshot.tasks.filter((t) => !t.deletedAt).length}
+          remoteTasksCount={sync.conflict.remoteRecord.payload.tasks.filter((t) => !t.deletedAt).length}
+          remoteRevision={sync.conflict.remoteRecord.revision}
+          remoteUpdatedAt={sync.conflict.remoteRecord.updatedAt}
+          onKeepLocal={() => void sync.resolveKeepLocal()}
+          onUseRemote={() => void sync.resolveUseRemote()}
+          onExportBackup={() => void handleExportBackup()}
         />
       )}
 

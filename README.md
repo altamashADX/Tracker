@@ -56,21 +56,21 @@ pnpm verify    # Runs build, strict typecheck, and Vitest test suite (including 
 pnpm dev       # Starts the desktop UI dev server
 ```
 
-## Current Status (Phase 0 + Phase 1 Local Core)
+## Current Status (Vercel Web PWA + Supabase Sync)
 
 Implemented and verified:
-- Strict TypeScript pnpm + Turborepo monorepo with CI workflow and repository governance docs
+- Strict TypeScript pnpm workspace monorepo with CI workflow and repository governance docs
 - Versioned Zod schemas for domain inputs, backup envelopes, AI tools, and ADX OS integration contracts
 - SQLite migration runner (`node:sqlite` + FTS5) and browser IndexedDB persistence adapter with integrity-checked JSON export/backup/restore (SHA-256)
+- **Installable offline-ready PWA**: `manifest.webmanifest`, PNG app icons (`192`, `512`, maskable, Apple touch), service worker app-shell caching, mobile top bar, and safe-area insets
+- **Optional Supabase multi-device sync** (`@tracker/sync-engine` + `supabase/migrations/001_tracker_sync.sql`): RLS-protected Postgres tables, Email/Magic Link Auth, atomic optimistic-concurrency `push_tracker_snapshot` RPC, conflict dialog (`Keep Local` / `Use Cloud` / `Backup`), and device revocation. See [`docs/architecture/SUPABASE_SETUP.md`](docs/architecture/SUPABASE_SETUP.md).
 - Deterministic priority engine, task/dependency/capture engine, scheduling engine with `Plan Diff`, and idempotent event outbox
 - Local application layer with audit log, reminder deduplication/cancellation, validated local assistant tool registry (`Cloud AI Off` by default), and 100-thread conversation retention
-- Signal Brutalism desktop app featuring **NOW**, **FLOW**, **ATLAS** (spatial graph + accessible list view), **ASSISTANT**, **Universal Command Surface** (`Ctrl+K`), **Focus Cocoon**, **Recovery Loop**, **Day Replay**, and **Settings & Data**
+- Signal Brutalism web app featuring **NOW**, **FLOW**, **ATLAS** (spatial graph + accessible list view), **ASSISTANT**, **Universal Command Surface** (`Ctrl+K`), **Focus Cocoon**, **Recovery Loop**, **Day Replay**, and **Settings & Data**
 
-Not yet complete (explicitly tracked in the PRD roadmap):
-- Native Tauri 2 binary packaging & OS notification plugins (scaffold config included under `apps/desktop/src-tauri/`)
-- React Native + Expo mobile app (Phase 4)
+Next roadmap options:
 - Local LLM / BYOK cloud provider network adapters (Phase 3) — current assistant runs in honest Local Deterministic Mode
-- Optional encrypted multi-device sync (Phase 6; disabled by default)
+- Dedicated Commitments, Goals/Habits, and Notes/Decisions views
 
 ## License
 
