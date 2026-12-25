@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { effectivePriority, type Task, type TrackerSnapshotData } from "@tracker/domain";
 import { PriorityBadge, ProgressRing } from "@tracker/shared-ui";
+import heroMountainsImg from "../assets/hero-mountains.jpg";
+import missionGeometryImg from "../assets/mission-geometry.jpg";
 import { formatTimeShort, todayISO } from "../lib/useTracker";
 
 interface NowViewProps {
@@ -105,7 +107,7 @@ export function NowView({
       )}
 
       <section className="hero-banner" aria-label="Daily greeting">
-        <img src="/assets/hero-mountains.jpg" alt="" className="hero-bg-img" />
+        <img src={heroMountainsImg} alt="" className="hero-bg-img" />
         <div className="hero-overlay" />
         <div className="hero-content">
           <h1 className="hero-title">
@@ -159,7 +161,7 @@ export function NowView({
             <div className="now-left">
               {mission ? (
                 <article className="mission-card" aria-label="Current mission">
-                  <img src="/assets/mission-geometry.jpg" alt="" className="mission-art" />
+                  <img src={missionGeometryImg} alt="" className="mission-art" />
                   <span className="mission-kicker">CURRENT MISSION</span>
                   <div className="mission-body">
                     <h2 className="mission-title">{mission.title}</h2>

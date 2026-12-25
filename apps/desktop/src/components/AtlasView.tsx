@@ -236,8 +236,20 @@ export function AtlasView({ snapshot, onOpenTaskId }: AtlasViewProps) {
 
                 {filteredNodes.map((node) => {
                   const isMe = node.type === "me";
-                  const r = isMe ? 34 : node.type === "commitment" ? 24 : 30;
+                  const isCom = node.type === "commitment";
+                  const r = isMe ? 36 : isCom ? 22 : 34;
                   const active = node.id === selected.id;
+                  const shortLabel = isCom
+                    ? node.label.split(/\s+/)[0]!.slice(0, 10)
+                    : node.label.slice(0, 10);
+                  const typeTag =
+                    node.type === "goal"
+                      ? "GOAL"
+                      : node.type === "project"
+                        ? "PROJ"
+                        : node.type === "commitment"
+                          ? "PROMISE"
+                          : "";
                   return (
                     <g
                       key={node.id}
@@ -245,7 +257,7 @@ export function AtlasView({ snapshot, onOpenTaskId }: AtlasViewProps) {
                       onClick={() => setSelectedId(node.id)}
                       role="button"
                       tabIndex={0}
-                      aria-label={`${node.label}: ${node.sublabel}`}
+                      aria-label={`${node.label} (${node.type}): ${node.sublabel}`}
                     >
                       <circle
                         cx={node.x}
@@ -255,28 +267,71 @@ export function AtlasView({ snapshot, onOpenTaskId }: AtlasViewProps) {
                         stroke={node.color}
                         strokeWidth={active ? 2.5 : 1.5}
                       />
-                      <text
-                        x={node.x}
-                        y={node.y + (node.count !== undefined ? -2 : 4)}
-                        textAnchor="middle"
-                        fill="var(--tr-text)"
-                        fontSize={isMe ? 13 : 10.5}
-                        fontWeight={600}
-                        fontFamily="var(--tr-font-display)"
-                      >
-                        {node.label.slice(0, 11)}
-                      </text>
-                      {node.count !== undefined && (
+                      {typeTag && !isCom && (
                         <text
                           x={node.x}
-                          y={node.y + 12}
+                          y={node.y - 11}
                           textAnchor="middle"
-                          fill="var(--tr-text-secondary)"
-                          fontSize={10}
+                          fill={node.color}
+                          fontSize={7.5}
+                          fontWeight={600}
+                          letterSpacing="0.06em"
                           fontFamily="var(--tr-font-mono)"
                         >
-                          {node.count}
+                          {typeTag}
                         </text>
+                      )}
+                      {isCom ? (
+                        <>
+                          <text
+                            x={node.x}
+                            y={node.y + 3}
+                            textAnchor="middle"
+                            fill={node.color}
+                            fontSize={8}
+                            fontWeight={600}
+                            fontFamily="var(--tr-font-mono)"
+                          >
+                            {typeTag}
+                          </text>
+                          <text
+                            x={node.x}
+                            y={node.y + r + 15}
+                            textAnchor="middle"
+                            fill="var(--tr-text)"
+                            fontSize={10}
+                            fontWeight={600}
+                            fontFamily="var(--tr-font-display)"
+                          >
+                            {shortLabel}
+                          </text>
+                        </>
+                      ) : (
+                        <>
+                          <text
+                            x={node.x}
+                            y={node.y + (node.count !== undefined ? 3 : 4)}
+                            textAnchor="middle"
+                            fill="var(--tr-text)"
+                            fontSize={isMe ? 14 : 10.5}
+                            fontWeight={600}
+                            fontFamily="var(--tr-font-display)"
+                          >
+                            {shortLabel}
+                          </text>
+                          {node.count !== undefined && (
+                            <text
+                              x={node.x}
+                              y={node.y + 16}
+                              textAnchor="middle"
+                              fill="var(--tr-text-secondary)"
+                              fontSize={9.5}
+                              fontFamily="var(--tr-font-mono)"
+                            >
+                              {node.count}
+                            </text>
+                          )}
+                        </>
                       )}
                     </g>
                   );

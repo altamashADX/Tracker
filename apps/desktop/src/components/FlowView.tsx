@@ -253,7 +253,7 @@ export function FlowView({
           <section className="surface-card">
             <h2 className="card-title" style={{ marginBottom: 10 }}>Add Fixed Event</h2>
             <p className="card-subtitle" style={{ marginBottom: 12 }}>
-              Fixed events are never moved by Auto Plan (AT-007).
+              Fixed events are never moved by Auto Plan.
             </p>
             <form onSubmit={handleAddEvent} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <input

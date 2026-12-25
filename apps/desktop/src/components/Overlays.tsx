@@ -4,6 +4,7 @@ import type { DayReplaySummary } from "@tracker/application";
 import { effectivePriority, type PriorityLevel, type ScheduleProposal, type SearchHit, type Task, type TrackerSnapshotData } from "@tracker/domain";
 import { PriorityBadge } from "@tracker/shared-ui";
 import { parseNaturalCapture } from "@tracker/task-engine";
+import focusCocoonImg from "../assets/focus-cocoon.jpg";
 import { formatTimeShort } from "../lib/useTracker";
 
 export function FocusCocoonOverlay({
@@ -38,7 +39,7 @@ export function FocusCocoonOverlay({
   return (
     <div className="focus-overlay" role="dialog" aria-modal="true" aria-label="Focus Cocoon">
       <div className="focus-left">
-        <img src="/assets/focus-cocoon.jpg" alt="" className="focus-bg" />
+        <img src={focusCocoonImg} alt="" className="focus-bg" />
         <div className="focus-scrim" />
         <div style={{ position: "relative", zIndex: 1, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span className="mission-kicker">FOCUS COCOON</span>
@@ -129,8 +130,8 @@ export function PlanDiffModal({
 }) {
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Plan Diff Proposal">
-      <div className="modal">
-        <div className="card-head">
+      <div className="modal" style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <div className="card-head" style={{ flexShrink: 0 }}>
           <div>
             <span className="tag ai" style={{ marginBottom: 8 }}>
               <Sparkles size={12} /> Plan Diff · {proposal.dateISO}
@@ -143,45 +144,47 @@ export function PlanDiffModal({
           </button>
         </div>
 
-        <div className="diff-grid">
-          <div className="diff-col">
-            <div className="mono-meta" style={{ marginBottom: 10, fontWeight: 600 }}>Current Plan</div>
-            {proposal.diff.map((d) => (
-              <div key={d.taskId} style={{ padding: "6px 0", borderBottom: "1px solid var(--tr-border)", fontSize: 12.5 }}>
-                <span className="mono-meta" style={{ marginRight: 8 }}>
-                  {d.previousStartAt ? formatTimeShort(d.previousStartAt) : "Unsched"}
-                </span>
-                <span>{d.taskTitle}</span>
-              </div>
-            ))}
-          </div>
-          <div className="diff-col">
-            <div className="mono-meta" style={{ marginBottom: 10, fontWeight: 600 }}>Proposed Plan</div>
-            {proposal.diff.map((d) => (
-              <div key={d.taskId} style={{ padding: "6px 0", borderBottom: "1px solid var(--tr-border)", fontSize: 12.5, display: "flex", justifyContent: "space-between", gap: 6 }}>
-                <span>
+        <div style={{ flex: 1, overflowY: "auto", minHeight: 0, paddingRight: 2 }}>
+          <div className="diff-grid">
+            <div className="diff-col">
+              <div className="mono-meta" style={{ marginBottom: 10, fontWeight: 600 }}>Current Plan</div>
+              {proposal.diff.map((d) => (
+                <div key={d.taskId} style={{ padding: "6px 0", borderBottom: "1px solid var(--tr-border)", fontSize: 12.5 }}>
                   <span className="mono-meta" style={{ marginRight: 8 }}>
-                    {d.proposedStartAt ? formatTimeShort(d.proposedStartAt) : "Fits later"}
+                    {d.previousStartAt ? formatTimeShort(d.previousStartAt) : "Unsched"}
                   </span>
-                  {d.taskTitle}
-                </span>
-                <span className={`tag ${d.action === "unscheduled" ? "alert" : d.action === "kept" ? "" : "lime"}`}>
-                  {d.action}
-                </span>
-              </div>
-            ))}
+                  <span>{d.taskTitle}</span>
+                </div>
+              ))}
+            </div>
+            <div className="diff-col">
+              <div className="mono-meta" style={{ marginBottom: 10, fontWeight: 600 }}>Proposed Plan</div>
+              {proposal.diff.map((d) => (
+                <div key={d.taskId} style={{ padding: "6px 0", borderBottom: "1px solid var(--tr-border)", fontSize: 12.5, display: "flex", justifyContent: "space-between", gap: 6 }}>
+                  <span>
+                    <span className="mono-meta" style={{ marginRight: 8 }}>
+                      {d.proposedStartAt ? formatTimeShort(d.proposedStartAt) : "Fits later"}
+                    </span>
+                    {d.taskTitle}
+                  </span>
+                  <span className={`tag ${d.action === "unscheduled" ? "alert" : d.action === "kept" ? "" : "lime"}`}>
+                    {d.action}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
+
+          {proposal.conflicts.length > 0 && (
+            <div style={{ padding: 10, borderRadius: "var(--tr-radius-sm)", background: "var(--tr-alert-soft)", color: "var(--tr-alert)", fontSize: 12, marginBottom: 14 }}>
+              {proposal.conflicts.map((c) => (
+                <div key={c.id}>{c.message}</div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {proposal.conflicts.length > 0 && (
-          <div style={{ padding: 10, borderRadius: "var(--tr-radius-sm)", background: "var(--tr-alert-soft)", color: "var(--tr-alert)", fontSize: 12, marginBottom: 14 }}>
-            {proposal.conflicts.map((c) => (
-              <div key={c.id}>{c.message}</div>
-            ))}
-          </div>
-        )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, flexShrink: 0, paddingTop: 14, borderTop: "1px solid var(--tr-border)" }}>
           <button className="btn btn-primary" id="btn-apply-plan" onClick={onApply}>
             <Check size={15} /> Apply Plan
           </button>
@@ -361,12 +364,12 @@ export function TaskDetailModal({
         {task.description && <p style={{ fontSize: 13.5, color: "var(--tr-text-secondary)", lineHeight: 1.5 }}>{task.description}</p>}
 
         <div style={{ marginTop: 14, padding: 12, borderRadius: "var(--tr-radius-sm)", background: "var(--tr-bg-elevated)", border: "1px solid var(--tr-border)" }}>
-          <div className="mono-meta" style={{ marginBottom: 6 }}>Original source text preserved (CAP-002):</div>
+          <div className="mono-meta" style={{ marginBottom: 6 }}>Original source text:</div>
           <div style={{ fontSize: 12.5 }}>{task.sourceText}</div>
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <div className="mono-meta" style={{ marginBottom: 8 }}>Deterministic priority factors (PRI-003):</div>
+          <div className="mono-meta" style={{ marginBottom: 8 }}>Priority factors:</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {task.priorityFactors.map((f) => (
               <span key={f.code} className="tag">
@@ -377,7 +380,7 @@ export function TaskDetailModal({
         </div>
 
         <div style={{ marginTop: 16 }}>
-          <div className="mono-meta" style={{ marginBottom: 8 }}>Manual override (PRI-004):</div>
+          <div className="mono-meta" style={{ marginBottom: 8 }}>Manual override:</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {([0, 1, 2, 3, 4] as const).map((lvl) => (
               <button

@@ -139,8 +139,8 @@ export function createDefaultProfile(timezone = "Asia/Kolkata"): UserProfile {
     displayName: "You",
     timezone,
     workingHours: {
-      startMinute: 9 * 60,
-      endMinute: 19 * 60,
+      startMinute: 8 * 60,
+      endMinute: 20 * 60,
       daysOfWeek: [1, 2, 3, 4, 5, 6],
     },
     bufferMinutes: 10,
