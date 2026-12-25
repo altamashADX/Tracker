@@ -271,6 +271,7 @@
   border: 1px solid var(--tr-border);
   border-radius: var(--tr-radius-md);
   padding: 20px;
+  min-width: 0;
 }
 
 /* Current Mission Card */
@@ -644,6 +645,8 @@
 .select,
 .textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   padding: 9px 12px;
   border-radius: var(--tr-radius-sm);
   border: 1px solid var(--tr-border-strong);
@@ -949,7 +952,7 @@
 
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -957,6 +960,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .field label {

@@ -176,7 +176,7 @@ export function SettingsView({
             <p className="space-sub" style={{ margin: 0 }}>
               Optional: sign in to sync your IndexedDB workspace across your phone, tablet, and laptop.
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
               <input className="input" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               <input className="input" type="password" placeholder="Password (optional for Magic Link)" value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
@@ -359,7 +359,7 @@ export function SettingsView({
             Enable quiet hours
           </label>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
             <div className="field">
               <label htmlFor="quiet-start">Quiet from</label>
               <input
