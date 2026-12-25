@@ -108,7 +108,7 @@ export function useSupabaseSync(params: {
 
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [meta, setMeta] = useState<SyncMetadata>(() => loadSyncMeta());
-  const [status, setStatus] = useState<SyncStatus>(configured ? "local_only" : "local_only");
+  const [status, setStatus] = useState<SyncStatus>("local_only");
   const [lastMessage, setLastMessage] = useState<string | null>(null);
   const [conflict, setConflict] = useState<SyncConflict | null>(null);
   const [devices, setDevices] = useState<SyncDevice[]>([]);
@@ -118,7 +118,16 @@ export function useSupabaseSync(params: {
   snapshotRef.current = snapshot;
   const metaRef = useRef<SyncMetadata>(meta);
   metaRef.current = meta;
+  const isOnlineRef = useRef(isOnline);
+  isOnlineRef.current = isOnline;
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const applyRef = useRef(applyPulledSnapshot);
+  applyRef.current = applyPulledSnapshot;
+  const noticeRef = useRef(onNotice);
+  noticeRef.current = onNotice;
 
+  // Keep auth subscription stable — never re-query session when toggling online/offline
   useEffect(() => {
     if (!client) return;
     let active = true;
@@ -126,7 +135,7 @@ export function useSupabaseSync(params: {
       if (!active) return;
       const email = data.session?.user?.email ?? null;
       setUserEmail(email);
-      setStatus(email ? (isOnline ? "idle" : "offline") : "local_only");
+      setStatus(email ? (isOnlineRef.current ? "idle" : "offline") : "local_only");
     });
     const { data: sub } = client.auth.onAuthStateChange((_evt, session) => {
       const email = session?.user?.email ?? null;
@@ -134,13 +143,15 @@ export function useSupabaseSync(params: {
       if (!email) {
         setStatus("local_only");
         setDevices([]);
+      } else {
+        setStatus((prev) => (prev === "local_only" ? (isOnlineRef.current ? "idle" : "offline") : prev));
       }
     });
     return () => {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [client, isOnline]);
+  }, [client]);
 
   const refreshDevices = useCallback(async () => {
     if (!transport || !userEmail) return;
@@ -160,7 +171,7 @@ export function useSupabaseSync(params: {
         setStatus("local_only");
         return;
       }
-      if (!isOnline) {
+      if (!isOnlineRef.current) {
         setStatus("offline");
         setLastMessage("Offline — changes saved locally in IndexedDB.");
         return;
@@ -172,7 +183,7 @@ export function useSupabaseSync(params: {
       try {
         const result = await runSyncCycle({
           syncEnabled: true,
-          online: isOnline,
+          online: isOnlineRef.current,
           transport,
           localSnapshot: local,
           meta: metaRef.current,
@@ -183,11 +194,11 @@ export function useSupabaseSync(params: {
         setLastMessage(result.message ?? null);
 
         if (result.pulledSnapshot) {
-          await applyPulledSnapshot(result.pulledSnapshot);
-          if (result.message) onNotice(result.message);
+          await applyRef.current(result.pulledSnapshot);
+          if (result.message) noticeRef.current(result.message);
         } else if (result.conflict) {
           setConflict(result.conflict);
-          onNotice("Sync conflict detected — choose which version to keep.");
+          noticeRef.current("Sync conflict detected — choose which version to keep.");
         }
         await refreshDevices();
       } catch (err) {
@@ -197,12 +208,14 @@ export function useSupabaseSync(params: {
         syncingRef.current = false;
       }
     },
-    [transport, userEmail, isOnline, conflict, applyPulledSnapshot, onNotice, refreshDevices],
+    [transport, userEmail, conflict, refreshDevices],
   );
 
-  // Automatically sync once signed in when coming online or after local mutations settle
+  // Debounced auto-sync only on meaningful state transitions (snapshot/online/auth changes).
+  // Uses stable refs above so re-renders never trigger an infinite sync loop.
   useEffect(() => {
     if (!userEmail || !configured || !isOnline || !snapshot || conflict) return;
+    if (statusRef.current === "revoked") return;
     const timer = window.setTimeout(() => {
       void syncNow(snapshot);
     }, 1500);
@@ -219,9 +232,9 @@ export function useSupabaseSync(params: {
     setLastMessage(result.message ?? null);
     if (result.status === "synced") {
       setConflict(null);
-      onNotice("Conflict resolved: kept local copy and updated cloud.");
+      noticeRef.current("Conflict resolved: kept local copy and updated cloud.");
     }
-  }, [transport, conflict, onNotice]);
+  }, [transport, conflict]);
 
   const resolveUseRemote = useCallback(async () => {
     if (!conflict) return;
@@ -232,19 +245,20 @@ export function useSupabaseSync(params: {
     setLastMessage(result.message ?? null);
     setConflict(null);
     if (result.pulledSnapshot) {
-      await applyPulledSnapshot(result.pulledSnapshot);
-      onNotice("Conflict resolved: loaded cloud workspace.");
+      await applyRef.current(result.pulledSnapshot);
+      noticeRef.current("Conflict resolved: loaded cloud workspace.");
     }
-  }, [conflict, applyPulledSnapshot, onNotice]);
+  }, [conflict]);
 
   const signInWithPassword = useCallback(
     async (email: string, password: string) => {
       if (!client) throw new Error("Supabase is not configured.");
       const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw new Error(error.message);
-      onNotice("Signed in. Syncing workspace…");
+      setStatus(isOnlineRef.current ? "idle" : "offline");
+      noticeRef.current("Signed in. Syncing workspace…");
     },
-    [client, onNotice],
+    [client],
   );
 
   const signUpWithPassword = useCallback(
@@ -286,17 +300,17 @@ export function useSupabaseSync(params: {
     setConflict(null);
     setStatus("local_only");
     setLastMessage("Signed out. Local IndexedDB data remains safe on this device.");
-    onNotice("Signed out. Local data kept on device.");
-  }, [client, onNotice]);
+    noticeRef.current("Signed out. Local data kept on device.");
+  }, [client]);
 
   const revokeDevice = useCallback(
     async (deviceId: string) => {
       if (!transport) return;
       await transport.revokeDevice(deviceId);
       await refreshDevices();
-      onNotice("Device revoked.");
+      noticeRef.current("Device revoked.");
     },
-    [transport, refreshDevices, onNotice],
+    [transport, refreshDevices],
   );
 
   return {

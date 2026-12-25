@@ -208,4 +208,13 @@ describe("Tracker Sync Engine — PRD Acceptance Tests (AT-025..AT-027)", () => 
     });
     expect(res.status).toBe("revoked");
   });
+
+  it("produces identical canonical checksums even when Postgres jsonb reorders object keys", async () => {
+    const a = createEmptySnapshot();
+    const reorderedProfile = Object.fromEntries(Object.entries(a.profile).reverse());
+    const b = { ...a, profile: reorderedProfile as typeof a.profile };
+    const hashA = await computeCanonicalSnapshotChecksum(a);
+    const hashB = await computeCanonicalSnapshotChecksum(b);
+    expect(hashA).toBe(hashB);
+  });
 });

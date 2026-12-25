@@ -15,7 +15,6 @@ const OUTBOX_KEY = "outbox_v1";
 export class IndexedDbStore extends MemoryStore {
   public override readonly adapterName = "indexeddb" as const;
   private db: IDBDatabase | null = null;
-  private persistTimer: number | null = null;
   private inTransaction = false;
 
   private openDatabase(): Promise<IDBDatabase> {
@@ -88,11 +87,6 @@ export class IndexedDbStore extends MemoryStore {
   }
 
   override async close(): Promise<void> {
-    if (this.persistTimer !== null) {
-      window.clearTimeout(this.persistTimer);
-      this.persistTimer = null;
-      await this.writeSnapshotImmediate();
-    }
     this.db?.close();
     this.db = null;
   }

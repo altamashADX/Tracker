@@ -4,7 +4,7 @@
 // - Navigation requests: network-first, falling back to cached app shell (index.html)
 // - Static hashed assets (/assets/*, /icons/*, /favicon.svg): cache-first
 
-const CACHE_NAME = "tracker-shell-v1";
+const CACHE_NAME = "tracker-shell-v2";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -12,6 +12,7 @@ const CORE_ASSETS = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
 ];
 

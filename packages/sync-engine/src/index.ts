@@ -81,10 +81,32 @@ export interface SyncCycleResult {
  * - Never silently overwrites divergent changes between devices (AT-026).
  * - Stops immediately if device was revoked (AT-027).
  */
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalize);
+  }
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      const v = record[key];
+      if (v !== undefined) {
+        sorted[key] = canonicalize(v);
+      }
+    }
+    return sorted;
+  }
+  return value;
+}
+
+export function canonicalJsonStringify(value: unknown): string {
+  return JSON.stringify(canonicalize(value));
+}
+
 export async function computeCanonicalSnapshotChecksum(
   snapshot: TrackerSnapshotData,
 ): Promise<string> {
-  return computeSha256Hex(JSON.stringify(snapshot));
+  return computeSha256Hex(canonicalJsonStringify(snapshot));
 }
 
 export async function runSyncCycle(input: {

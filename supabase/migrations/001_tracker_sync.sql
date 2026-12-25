@@ -4,12 +4,13 @@
 -- (no silent overwrites across devices), and device revocation.
 
 create table if not exists public.tracker_devices (
-  device_id text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
+  device_id text not null,
   device_name text not null default 'Browser',
   created_at timestamptz not null default now(),
   last_seen_at timestamptz not null default now(),
-  revoked_at timestamptz
+  revoked_at timestamptz,
+  primary key (user_id, device_id)
 );
 
 create table if not exists public.tracker_snapshots (
@@ -95,13 +96,12 @@ begin
   end if;
 
   -- Register or refresh active device heartbeat
-  insert into public.tracker_devices (device_id, user_id, device_name, last_seen_at)
-  values (p_device_id, v_user_id, coalesce(nullif(p_device_name, ''), 'Browser'), v_now)
-  on conflict (device_id) do update
+  insert into public.tracker_devices (user_id, device_id, device_name, last_seen_at)
+  values (v_user_id, p_device_id, coalesce(nullif(p_device_name, ''), 'Browser'), v_now)
+  on conflict (user_id, device_id) do update
     set device_name = excluded.device_name,
         last_seen_at = v_now
-    where public.tracker_devices.user_id = v_user_id
-      and public.tracker_devices.revoked_at is null;
+    where public.tracker_devices.revoked_at is null;
 
   -- Lock the user's snapshot row (if present) for race-safe revision comparison
   select * into v_existing
