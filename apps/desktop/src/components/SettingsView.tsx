@@ -147,7 +147,7 @@ export function SettingsView({
                 Sign out (keep local data)
               </button>
             </div>
-            {sync.lastMessage && <div className="mono-meta">{sync.lastMessage}</div>}
+            {sync.lastMessage && <div className="mono-meta" style={{ whiteSpace: "normal", lineHeight: 1.45 }}>{sync.lastMessage}</div>}
             {sync.devices.length > 0 && (
               <div>
                 <div className="mono-meta" style={{ marginBottom: 6 }}>Connected Devices ({sync.devices.length})</div>
@@ -310,7 +310,7 @@ export function SettingsView({
               </button>
             )}
           </div>
-          <div className="mono-meta" style={{ fontSize: 11 }}>
+          <div className="mono-meta" style={{ fontSize: 11, whiteSpace: "normal", lineHeight: 1.45 }}>
             All AI tool calls are schema-validated locally; keys are excluded from backups, sync, and logs.
           </div>
         </section>
@@ -390,7 +390,7 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="mono-meta" style={{ fontSize: 11, lineHeight: 1.45 }}>
+          <div className="mono-meta" style={{ fontSize: 11, whiteSpace: "normal", lineHeight: 1.45 }}>
             Reminders fire while Tracker is open or running in a background tab. Closed browser tabs cannot push OS alarms without a push server.
           </div>
         </section>
