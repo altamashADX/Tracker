@@ -24,7 +24,8 @@ interface NowViewProps {
   onOpenDayReplay: () => void;
   onOpenCommand: () => void;
   onLoadSample: () => void;
-  onNavigate: (tab: "now" | "flow" | "atlas" | "assistant" | "settings") => void;
+  onNavigate: (tab: "now" | "flow" | "atlas" | "assistant" | "vault" | "settings") => void;
+  onOpenCommitments: () => void;
 }
 
 function getGreeting(): string {
@@ -46,6 +47,7 @@ export function NowView({
   onOpenCommand,
   onLoadSample,
   onNavigate,
+  onOpenCommitments,
 }: NowViewProps) {
   const [quickText, setQuickText] = useState("");
   const [adding, setAdding] = useState(false);
@@ -230,7 +232,7 @@ export function NowView({
                   id="stat-attention"
                   onClick={() => {
                     if (overdueTasks[0]) onOpenRecovery(overdueTasks[0]);
-                    else onNavigate("assistant");
+                    else onOpenCommitments();
                   }}
                 >
                   <AlertTriangle size={22} color="var(--tr-alert)" style={{ flexShrink: 0 }} />
@@ -238,7 +240,7 @@ export function NowView({
                     <div className="stat-label">Attention</div>
                     <div className="stat-sub">
                       {overdueTasks.length > 0
-                        ? `${overdueTasks.length} overdue · Recover`
+                        ? `${overdueTasks.length} overdue · ${openCommitments.length} promises`
                         : `${openCommitments.length} commitments active`}
                     </div>
                   </div>

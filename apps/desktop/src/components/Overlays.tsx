@@ -434,7 +434,7 @@ export function UniversalCommandModal({
   onClose: () => void;
   onCapture: (rawText: string) => Promise<void>;
   onSearch: (q: string) => Promise<SearchHit[]>;
-  onNavigate: (tab: "now" | "flow" | "atlas" | "assistant" | "settings") => void;
+  onNavigate: (tab: "now" | "flow" | "atlas" | "assistant" | "vault" | "settings") => void;
 }) {
   const [text, setText] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
@@ -512,7 +512,7 @@ export function UniversalCommandModal({
         )}
 
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--tr-border)" }}>
-          {(["now", "flow", "atlas", "assistant", "settings"] as const).map((tab) => (
+          {(["now", "flow", "atlas", "assistant", "vault", "settings"] as const).map((tab) => (
             <button
               key={tab}
               className="btn btn-sm"

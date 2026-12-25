@@ -9,8 +9,12 @@ import {
   type Decision,
   type FocusSession,
   type FollowUp,
+  type Goal,
+  type Habit,
+  type HabitEntry,
   type MemoryItem,
   type Message,
+  type Milestone,
   type Note,
   type Project,
   type Reminder,
@@ -623,6 +627,55 @@ export class TrackerService {
     return followUp;
   }
 
+  async renegotiateCommitment(
+    id: string,
+    newDueAt: string | null,
+    note: string,
+  ): Promise<Commitment> {
+    const list = await this.store.listCommitments();
+    const existing = list.find((c) => c.id === id);
+    if (!existing) throw new TrackerError("NOT_FOUND", `Commitment ${id} not found.`);
+    const next: Commitment = {
+      ...existing,
+      status: "renegotiated",
+      dueAt: newDueAt,
+      renegotiationNote: note.trim() || "Renegotiated due date",
+      updatedAt: nowIso(),
+    };
+    await this.store.saveCommitment(next);
+    await this.cancelRemindersForTarget("commitment", id);
+    if (newDueAt) {
+      await this.scheduleReminder({
+        logicalKey: `commitment:${id}:renegotiated:${newDueAt.slice(0, 10)}`,
+        targetType: "commitment",
+        targetId: id,
+        title: `Commitment with ${next.counterparty}: ${next.title}`,
+        triggerAt: newDueAt,
+      });
+    }
+    await this.recordAudit(
+      "user",
+      "RENEGOTIATE_COMMITMENT",
+      "commitment",
+      id,
+      "vault",
+      "auto",
+      { status: existing.status, dueAt: existing.dueAt },
+      { status: next.status, dueAt: next.dueAt, note: next.renegotiationNote },
+    );
+    return next;
+  }
+
+  async updateFollowUpStatus(id: string, status: FollowUp["status"]): Promise<FollowUp> {
+    const list = await this.store.listFollowUps();
+    const existing = list.find((f) => f.id === id);
+    if (!existing) throw new TrackerError("NOT_FOUND", `FollowUp ${id} not found.`);
+    const next: FollowUp = { ...existing, status, updatedAt: nowIso() };
+    await this.store.saveFollowUp(next);
+    await this.recordAudit("user", "UPDATE_FOLLOWUP", "followup", id, "vault", "auto", { status: existing.status }, { status });
+    return next;
+  }
+
   async scheduleReminder(input: {
     logicalKey: string;
     targetType: Reminder["targetType"];
@@ -664,24 +717,182 @@ export class TrackerService {
     return cancelled;
   }
 
-  async createNote(title: string, content: string, tags: string[] = []): Promise<Note> {
+  async createNote(
+    title: string,
+    content: string,
+    tags: string[] = [],
+    linkedEntityType: Note["linkedEntityType"] = null,
+    linkedEntityId: string | null = null,
+  ): Promise<Note> {
+    if (!title.trim()) throw new TrackerError("VALIDATION_ERROR", "Note title is required.");
     const now = nowIso();
     const note: Note = {
       id: createId("note"),
       title: title.trim(),
       content,
-      linkedEntityType: null,
-      linkedEntityId: null,
+      linkedEntityType,
+      linkedEntityId,
       tags,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
     };
     await this.store.saveNote(note);
+    await this.recordAudit("user", "CREATE_NOTE", "note", note.id, "vault", "auto", null, { title: note.title });
     return note;
   }
 
+  async updateNote(
+    id: string,
+    patch: Partial<Pick<Note, "title" | "content" | "tags">>,
+  ): Promise<Note> {
+    const notes = await this.store.listNotes(true);
+    const existing = notes.find((n) => n.id === id);
+    if (!existing) throw new TrackerError("NOT_FOUND", `Note ${id} not found.`);
+    const next: Note = {
+      ...existing,
+      title: patch.title !== undefined ? patch.title.trim() || existing.title : existing.title,
+      content: patch.content !== undefined ? patch.content : existing.content,
+      tags: patch.tags !== undefined ? patch.tags : existing.tags,
+      updatedAt: nowIso(),
+    };
+    await this.store.saveNote(next);
+    await this.recordAudit("user", "UPDATE_NOTE", "note", id, "vault", "auto", null, { title: next.title });
+    return next;
+  }
+
+  async deleteNote(id: string): Promise<void> {
+    const notes = await this.store.listNotes(true);
+    const existing = notes.find((n) => n.id === id);
+    if (!existing) return;
+    await this.store.saveNote({ ...existing, deletedAt: nowIso(), updatedAt: nowIso() });
+    await this.recordAudit("user", "DELETE_NOTE", "note", id, "vault", "auto", null, { deleted: true });
+  }
+
+  async createGoal(input: {
+    title: string;
+    description?: string;
+    category?: string;
+    targetDate?: string | null;
+  }): Promise<Goal> {
+    if (!input.title.trim()) throw new TrackerError("VALIDATION_ERROR", "Goal title is required.");
+    const now = nowIso();
+    const goal: Goal = {
+      id: createId("goal"),
+      title: input.title.trim(),
+      description: input.description?.trim() ?? "",
+      category: input.category?.trim() || "Goals",
+      targetDate: input.targetDate ?? null,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store.saveGoal(goal);
+    await this.recordAudit("user", "CREATE_GOAL", "goal", goal.id, "vault", "auto", null, { title: goal.title });
+    return goal;
+  }
+
+  async updateGoalStatus(id: string, status: Goal["status"]): Promise<Goal> {
+    const goals = await this.store.listGoals();
+    const existing = goals.find((g) => g.id === id);
+    if (!existing) throw new TrackerError("NOT_FOUND", `Goal ${id} not found.`);
+    const next: Goal = { ...existing, status, updatedAt: nowIso() };
+    await this.store.saveGoal(next);
+    await this.recordAudit("user", "UPDATE_GOAL", "goal", id, "vault", "auto", { status: existing.status }, { status });
+    return next;
+  }
+
+  async createMilestone(input: {
+    goalId: string;
+    title: string;
+    projectId?: string | null;
+    dueAt?: string | null;
+  }): Promise<Milestone> {
+    if (!input.title.trim()) throw new TrackerError("VALIDATION_ERROR", "Milestone title is required.");
+    const milestone: Milestone = {
+      id: createId("ms"),
+      goalId: input.goalId,
+      projectId: input.projectId ?? null,
+      title: input.title.trim(),
+      dueAt: input.dueAt ?? null,
+      completedAt: null,
+      createdAt: nowIso(),
+    };
+    await this.store.saveMilestone(milestone);
+    return milestone;
+  }
+
+  async toggleMilestone(id: string): Promise<Milestone> {
+    const all = await this.store.listMilestones();
+    const existing = all.find((m) => m.id === id);
+    if (!existing) throw new TrackerError("NOT_FOUND", `Milestone ${id} not found.`);
+    const next: Milestone = {
+      ...existing,
+      completedAt: existing.completedAt ? null : nowIso(),
+    };
+    await this.store.saveMilestone(next);
+    return next;
+  }
+
+  async createHabit(input: {
+    title: string;
+    frequency?: Habit["frequency"];
+    targetMinutes?: number;
+  }): Promise<Habit> {
+    if (!input.title.trim()) throw new TrackerError("VALIDATION_ERROR", "Habit title is required.");
+    const now = nowIso();
+    const habit: Habit = {
+      id: createId("hab"),
+      title: input.title.trim(),
+      frequency: input.frequency ?? "daily",
+      targetMinutes: Math.max(5, Math.min(240, input.targetMinutes ?? 20)),
+      streak: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.store.saveHabit(habit);
+    return habit;
+  }
+
+  async toggleHabitForDate(habitId: string, dateISO: string): Promise<{ habit: Habit; entry: HabitEntry }> {
+    const [habits, entries] = await Promise.all([
+      this.store.listHabits(),
+      this.store.listHabitEntries(),
+    ]);
+    const habit = habits.find((h) => h.id === habitId);
+    if (!habit) throw new TrackerError("NOT_FOUND", `Habit ${habitId} not found.`);
+
+    const existing = entries.find((e) => e.habitId === habitId && e.dateISO === dateISO);
+    const entry: HabitEntry = existing
+      ? { ...existing, completed: !existing.completed, recordedAt: nowIso() }
+      : { id: createId("he"), habitId, dateISO, completed: true, recordedAt: nowIso() };
+    await this.store.saveHabitEntry(entry);
+
+    // Compute consecutive completed day streak ending on today (or yesterday if today is unchecked).
+    const doneDates = new Set(
+      entries
+        .filter((e) => e.habitId === habitId && e.dateISO !== dateISO && e.completed)
+        .map((e) => e.dateISO),
+    );
+    if (entry.completed) doneDates.add(dateISO);
+
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fmt = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const cursor = new Date();
+    if (!doneDates.has(fmt(cursor))) cursor.setDate(cursor.getDate() - 1);
+    let streak = 0;
+    while (doneDates.has(fmt(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    const updatedHabit: Habit = { ...habit, streak, updatedAt: nowIso() };
+    await this.store.saveHabit(updatedHabit);
+    return { habit: updatedHabit, entry };
+  }
+
   async createDecision(title: string, rationale: string, projectId: string | null = null): Promise<Decision> {
+    if (!title.trim()) throw new TrackerError("VALIDATION_ERROR", "Decision title is required.");
     const now = nowIso();
     const decision: Decision = {
       id: createId("dec"),
@@ -693,6 +904,7 @@ export class TrackerService {
       createdAt: now,
     };
     await this.store.saveDecision(decision);
+    await this.recordAudit("user", "CREATE_DECISION", "decision", decision.id, "vault", "auto", null, { title: decision.title });
     return decision;
   }
 

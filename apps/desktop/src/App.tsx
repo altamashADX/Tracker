@@ -3,6 +3,7 @@ import {
   Calendar,
   Home,
   Inbox,
+  Layers,
   Network,
   Search,
   Settings,
@@ -24,16 +25,18 @@ import {
   UniversalCommandModal,
 } from "./components/Overlays";
 import { SettingsView } from "./components/SettingsView";
+import { VaultView, type VaultSection } from "./components/VaultView";
 import { usePwa } from "./lib/usePwa";
 import { useSupabaseSync } from "./lib/useSync";
 import { todayISO, useTracker } from "./lib/useTracker";
 
-type SpaceTab = "now" | "flow" | "atlas" | "assistant" | "settings";
+type SpaceTab = "now" | "flow" | "atlas" | "assistant" | "vault" | "settings";
 
 export function App() {
   const { ready, service, snapshot, stats, dayReplay, storageError, refresh } = useTracker();
   const pwa = usePwa();
   const [tab, setTab] = useState<SpaceTab>("now");
+  const [vaultSection, setVaultSection] = useState<VaultSection>("commitments");
   const [commandOpen, setCommandOpen] = useState(false);
   const [replayOpen, setReplayOpen] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -204,6 +207,12 @@ export function App() {
         </div>
 
         <div className="sidebar-footer">
+          <button className={`nav-btn ${tab === "vault" ? "active" : ""}`} id="nav-vault" onClick={() => setTab("vault")}>
+            <span className="nav-btn-left"><Layers size={15} /> Vault</span>
+            <span className="nav-count">
+              {snapshot.commitments.filter((c) => c.status !== "fulfilled" && c.status !== "cancelled").length}
+            </span>
+          </button>
           <button className="nav-btn" id="btn-open-command" onClick={() => setCommandOpen(true)}>
             <span className="nav-btn-left"><Search size={15} /> Search</span>
             <span className="nav-kbd">Ctrl K</span>
@@ -255,6 +264,13 @@ export function App() {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <button
               className="icon-btn"
+              aria-label="Open Vault (Commitments, Goals, Notes)"
+              onClick={() => setTab("vault")}
+            >
+              <Layers size={16} />
+            </button>
+            <button
+              className="icon-btn"
               aria-label="Capture or Search"
               onClick={() => setCommandOpen(true)}
             >
@@ -287,6 +303,10 @@ export function App() {
             onOpenRecovery={(t) => setRecoveryTaskId(t.id)}
             onOpenDayReplay={() => setReplayOpen(true)}
             onOpenCommand={() => setCommandOpen(true)}
+            onOpenCommitments={() => {
+              setVaultSection("commitments");
+              setTab("vault");
+            }}
             onLoadSample={async () => {
               await service.loadSampleWorkspace();
               await refresh();
@@ -376,6 +396,84 @@ export function App() {
               await service.deleteMemory(id);
               await refresh();
               showToast("Memory deleted from local retrieval.");
+            }}
+          />
+        )}
+
+        {tab === "vault" && (
+          <VaultView
+            snapshot={snapshot}
+            initialSection={vaultSection}
+            onCreateCommitment={async (input) => {
+              await service.createCommitment(input);
+              await refresh();
+              showToast(`Tracking commitment: "${input.title}".`);
+            }}
+            onUpdateCommitmentStatus={async (id, status) => {
+              await service.updateCommitmentStatus(id, status);
+              await refresh();
+              showToast(`Commitment marked ${status}.`);
+            }}
+            onRenegotiateCommitment={async (id, newDueAt, note) => {
+              await service.renegotiateCommitment(id, newDueAt, note);
+              await refresh();
+              showToast("Commitment renegotiated and reminder updated.");
+            }}
+            onCreateFollowUp={async (input) => {
+              await service.createFollowUp(input);
+              await refresh();
+              showToast("Follow-up scheduled.");
+            }}
+            onUpdateFollowUpStatus={async (id, status) => {
+              await service.updateFollowUpStatus(id, status);
+              await refresh();
+            }}
+            onCreateGoal={async (input) => {
+              await service.createGoal(input);
+              await refresh();
+              showToast(`Added goal: "${input.title}".`);
+            }}
+            onUpdateGoalStatus={async (id, status) => {
+              await service.updateGoalStatus(id, status);
+              await refresh();
+              showToast(`Goal marked ${status}.`);
+            }}
+            onCreateMilestone={async (input) => {
+              await service.createMilestone(input);
+              await refresh();
+            }}
+            onToggleMilestone={async (id) => {
+              await service.toggleMilestone(id);
+              await refresh();
+            }}
+            onCreateHabit={async (input) => {
+              await service.createHabit(input);
+              await refresh();
+              showToast(`Habit added: "${input.title}".`);
+            }}
+            onToggleHabitForDate={async (habitId, dateISO) => {
+              await service.toggleHabitForDate(habitId, dateISO);
+              await refresh();
+            }}
+            onCreateNote={async (title, content, tags, projectId) => {
+              await service.createNote(title, content, tags, projectId ? "project" : null, projectId);
+              await refresh();
+              showToast("Note saved locally.");
+            }}
+            onUpdateNote={async (id, patch) => {
+              await service.updateNote(id, patch);
+              await refresh();
+              showToast("Note updated.");
+            }}
+            onDeleteNote={async (id) => {
+              await service.deleteNote(id);
+              await refresh();
+              showToast("Note removed.");
+            }}
+            onCreateDecision={async (title, rationale, projectId) => {
+              await service.createDecision(title, rationale, projectId);
+              await refresh();
+              showToast("Decision recorded.");
             }}
           />
         )}

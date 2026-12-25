@@ -726,6 +726,75 @@ export function buildSampleSnapshot(baseProfile?: TrackerSnapshotData["profile"]
     },
   ];
 
+  snap.milestones = [
+    {
+      id: "ms_adg_q1",
+      goalId: "goal_business",
+      projectId: "proj_business",
+      title: "Send revised Nirala BOQ quotation",
+      dueAt: localIso(today, 19),
+      completedAt: null,
+      createdAt: now,
+    },
+    {
+      id: "ms_pwa_live",
+      goalId: "goal_business",
+      projectId: "proj_tracker",
+      title: "Deploy installable PWA with Supabase sync",
+      dueAt: localIso(today, 22),
+      completedAt: now,
+      createdAt: now,
+    },
+    {
+      id: "ms_dsa_50",
+      goalId: "goal_study",
+      projectId: "proj_study",
+      title: "Complete 50 graph & DP problems",
+      dueAt: localIso(todayDateISO(21), 18),
+      completedAt: null,
+      createdAt: now,
+    },
+  ];
+
+  snap.habits = [
+    {
+      id: "hab_quran",
+      title: "Qur'an revision",
+      frequency: "daily",
+      targetMinutes: 30,
+      streak: 3,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "hab_dsa",
+      title: "DSA problem practice",
+      frequency: "daily",
+      targetMinutes: 60,
+      streak: 2,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "hab_swim",
+      title: "Gym / Swimming",
+      frequency: "weekdays",
+      targetMinutes: 40,
+      streak: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+
+  snap.habitEntries = [
+    { id: "he_q_2", habitId: "hab_quran", dateISO: todayDateISO(-2), completed: true, recordedAt: now },
+    { id: "he_q_1", habitId: "hab_quran", dateISO: todayDateISO(-1), completed: true, recordedAt: now },
+    { id: "he_q_0", habitId: "hab_quran", dateISO: today, completed: true, recordedAt: now },
+    { id: "he_d_1", habitId: "hab_dsa", dateISO: todayDateISO(-1), completed: true, recordedAt: now },
+    { id: "he_d_0", habitId: "hab_dsa", dateISO: today, completed: true, recordedAt: now },
+    { id: "he_s_0", habitId: "hab_swim", dateISO: today, completed: true, recordedAt: now },
+  ];
+
   snap.memories = [
     {
       id: "mem_morning",
