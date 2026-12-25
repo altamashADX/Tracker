@@ -299,6 +299,11 @@ export function NowView({
                         onClick={() => onInspectTask(task)}
                       >
                         {task.title}
+                        {task.recurrence && task.recurrence !== "none" && (
+                          <span className="tag" style={{ marginLeft: 8, fontSize: 10 }}>
+                            ↻ {task.recurrence}
+                          </span>
+                        )}
                       </button>
                       <span className="mono-meta">{task.estimatedMinutes}m</span>
                     </div>

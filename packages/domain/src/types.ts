@@ -73,6 +73,8 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export type TaskRecurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly";
+
 export interface Task {
   id: string;
   title: string;
@@ -94,6 +96,8 @@ export interface Task {
   startAt: string | null;
   dueAt: string | null;
   deadlineHard: boolean;
+  recurrence?: TaskRecurrence;
+  recurrenceParentId?: string | null;
   tags: string[];
   source: "user" | "capture" | "ai" | "sample" | "adx_import";
   archivedReason: string | null;

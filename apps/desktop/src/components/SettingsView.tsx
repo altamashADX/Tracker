@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
-import { Cloud, CloudOff, Download, RefreshCw, Shield, Smartphone, Upload } from "lucide-react";
+import { Bell, Cloud, CloudOff, Download, RefreshCw, Shield, Smartphone, Upload } from "lucide-react";
 import type { StorageStats, TrackerSnapshotData } from "@tracker/domain";
+import type { AiProviderConfig, AiProviderKind } from "../lib/aiProvider";
+import type { BrowserNotificationsController } from "../lib/useNotifications";
 import type { PwaState } from "../lib/usePwa";
 import type { SyncController } from "../lib/useSync";
 
@@ -9,6 +11,10 @@ interface SettingsViewProps {
   stats: StorageStats | null;
   pwa: PwaState;
   sync: SyncController;
+  notifications: BrowserNotificationsController;
+  aiConfig: AiProviderConfig;
+  aiApiKey: string;
+  onSaveAiConfig: (next: AiProviderConfig, nextKey: string) => void;
   onUpdateProfile: (patch: Record<string, unknown>) => Promise<void>;
   onExportBackup: () => Promise<void>;
   onRestoreBackup: (rawJson: string) => Promise<void>;
@@ -28,11 +34,26 @@ const SYNC_STATUS_LABEL: Record<SyncController["status"], string> = {
   error: "Sync error",
 };
 
+function minToTime(totalMinutes: number): string {
+  const h = String(Math.floor(totalMinutes / 60) % 24).padStart(2, "0");
+  const m = String(totalMinutes % 60).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function timeToMin(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return Math.max(0, Math.min(1439, (h ?? 0) * 60 + (m ?? 0)));
+}
+
 export function SettingsView({
   snapshot,
   stats,
   pwa,
   sync,
+  notifications,
+  aiConfig,
+  aiApiKey,
+  onSaveAiConfig,
   onUpdateProfile,
   onExportBackup,
   onRestoreBackup,
@@ -46,6 +67,9 @@ export function SettingsView({
   const [password, setPassword] = useState("");
   const [authMsg, setAuthMsg] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+
+  const [draftAi, setDraftAi] = useState<AiProviderConfig>(aiConfig);
+  const [draftKey, setDraftKey] = useState(aiApiKey);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   async function handleAuth(mode: "signin" | "signup" | "magic") {
@@ -76,7 +100,7 @@ export function SettingsView({
       <header className="space-header">
         <div>
           <h1 className="space-title">Settings &amp; Data</h1>
-          <p className="space-sub">Cross-device sync, PWA installation, privacy, and portable backups.</p>
+          <p className="space-sub">Cross-device sync, BYOK AI, browser notifications, PWA install, and backups.</p>
         </div>
       </header>
 
@@ -174,6 +198,206 @@ export function SettingsView({
 
       <div className="settings-grid">
         <section className="surface-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <h2 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Shield size={18} color="var(--tr-ai)" /> AI Provider (BYOK &amp; Privacy)
+          </h2>
+
+          <div className="field">
+            <label htmlFor="ai-provider-kind">Assistant Provider</label>
+            <select
+              id="ai-provider-kind"
+              className="select"
+              value={draftAi.kind}
+              onChange={(e) => {
+                const kind = e.target.value as AiProviderKind;
+                setDraftAi((prev) => ({
+                  ...prev,
+                  kind,
+                  model:
+                    kind === "gemini"
+                      ? "gemini-2.5-flash"
+                      : kind === "openai_compatible"
+                        ? "gpt-4o-mini"
+                        : prev.model,
+                }));
+              }}
+            >
+              <option value="local_deterministic">Local Deterministic Mode (Off — zero network)</option>
+              <option value="gemini">Google Gemini API (BYOK)</option>
+              <option value="openai_compatible">OpenAI-Compatible / Local Ollama (BYOK)</option>
+            </select>
+          </div>
+
+          <label style={{ fontSize: 13 }}>
+            <input
+              type="checkbox"
+              id="cloud-ai-toggle"
+              checked={profile.cloudAiEnabled}
+              onChange={(e) => void onUpdateProfile({ cloudAiEnabled: e.target.checked })}
+              style={{ marginRight: 8 }}
+            />
+            Allow Cloud AI processing (sends minimal task/commitment context only)
+          </label>
+
+          {draftAi.kind !== "local_deterministic" && (
+            <>
+              <div className="field">
+                <label htmlFor="ai-model-input">Model name</label>
+                <input
+                  id="ai-model-input"
+                  className="input"
+                  value={draftAi.model}
+                  onChange={(e) => setDraftAi((prev) => ({ ...prev, model: e.target.value }))}
+                  placeholder="gemini-2.5-flash"
+                />
+              </div>
+
+              {draftAi.kind === "openai_compatible" && (
+                <div className="field">
+                  <label htmlFor="ai-base-url">Base URL (supports localhost Ollama)</label>
+                  <input
+                    id="ai-base-url"
+                    className="input"
+                    value={draftAi.baseUrl}
+                    onChange={(e) => setDraftAi((prev) => ({ ...prev, baseUrl: e.target.value }))}
+                    placeholder="https://api.openai.com/v1 or http://localhost:11434/v1"
+                  />
+                </div>
+              )}
+
+              <div className="field">
+                <label htmlFor="ai-api-key">API Key (never synced or exported in backups)</label>
+                <input
+                  id="ai-api-key"
+                  type="password"
+                  className="input"
+                  autoComplete="off"
+                  value={draftKey}
+                  onChange={(e) => setDraftKey(e.target.value)}
+                  placeholder="Paste key (stored only on this device)"
+                />
+              </div>
+
+              <label style={{ fontSize: 12.5, color: "var(--tr-text-secondary)" }}>
+                <input
+                  type="checkbox"
+                  checked={draftAi.persistKeyLocally}
+                  onChange={(e) => setDraftAi((prev) => ({ ...prev, persistKeyLocally: e.target.checked }))}
+                  style={{ marginRight: 8 }}
+                />
+                Remember key in this browser (otherwise cleared when tab closes)
+              </label>
+            </>
+          )}
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              className="btn btn-primary btn-sm"
+              id="btn-save-ai"
+              onClick={() => onSaveAiConfig(draftAi, draftKey)}
+            >
+              Save AI Settings
+            </button>
+            {draftKey && (
+              <button
+                className="btn btn-sm btn-alert"
+                onClick={() => {
+                  setDraftKey("");
+                  onSaveAiConfig({ ...draftAi, kind: "local_deterministic" }, "");
+                }}
+              >
+                Clear Key
+              </button>
+            )}
+          </div>
+          <div className="mono-meta" style={{ fontSize: 11 }}>
+            All AI tool calls are schema-validated locally; keys are excluded from backups, sync, and logs.
+          </div>
+        </section>
+
+        <section className="surface-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <h2 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Bell size={18} color="var(--tr-accent)" /> Browser Notifications &amp; Quiet Hours
+          </h2>
+
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span className={`tag ${notifications.permission === "granted" ? "lime" : notifications.permission === "denied" ? "alert" : ""}`}>
+              Permission: {notifications.permission}
+            </span>
+            {notifications.inQuietHours && <span className="tag ai">Quiet hours active</span>}
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              className="btn btn-primary btn-sm"
+              id="btn-allow-notifications"
+              disabled={notifications.permission === "unsupported"}
+              onClick={() => void notifications.requestPermission()}
+            >
+              {notifications.permission === "granted" ? "Notifications Enabled" : "Allow Notifications"}
+            </button>
+            <button
+              className="btn btn-sm"
+              disabled={notifications.permission === "unsupported"}
+              onClick={() => void notifications.sendTestNotification()}
+            >
+              Send Test Alert
+            </button>
+          </div>
+
+          <label style={{ fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={profile.quietHours.enabled}
+              onChange={(e) =>
+                void onUpdateProfile({
+                  quietHours: { ...profile.quietHours, enabled: e.target.checked },
+                })
+              }
+              style={{ marginRight: 8 }}
+            />
+            Enable quiet hours
+          </label>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <div className="field">
+              <label htmlFor="quiet-start">Quiet from</label>
+              <input
+                id="quiet-start"
+                type="time"
+                className="input"
+                value={minToTime(profile.quietHours.startMinute)}
+                onChange={(e) =>
+                  void onUpdateProfile({
+                    quietHours: { ...profile.quietHours, startMinute: timeToMin(e.target.value) },
+                  })
+                }
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="quiet-end">Quiet until</label>
+              <input
+                id="quiet-end"
+                type="time"
+                className="input"
+                value={minToTime(profile.quietHours.endMinute)}
+                onChange={(e) =>
+                  void onUpdateProfile({
+                    quietHours: { ...profile.quietHours, endMinute: timeToMin(e.target.value) },
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="mono-meta" style={{ fontSize: 11, lineHeight: 1.45 }}>
+            Reminders fire while Tracker is open or running in a background tab. Closed browser tabs cannot push OS alarms without a push server.
+          </div>
+        </section>
+      </div>
+
+      <div className="settings-grid">
+        <section className="surface-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 className="card-title">Profile &amp; Appearance</h2>
           <div className="field">
             <label htmlFor="profile-name">Display name</label>
@@ -231,7 +455,7 @@ export function SettingsView({
 
         <section className="surface-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <h2 className="card-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Smartphone size={18} /> Install App (PWA) &amp; Privacy
+            <Smartphone size={18} /> Install App (PWA) &amp; Boundaries
           </h2>
           {pwa.isStandalone ? (
             <span className="tag lime" style={{ width: "fit-content" }}>Installed as standalone app</span>
@@ -249,23 +473,12 @@ export function SettingsView({
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 12, borderRadius: "var(--tr-radius-sm)", background: "var(--tr-ai-soft)", border: "1px solid var(--tr-ai)" }}>
-            <Shield size={18} color="var(--tr-ai)" style={{ flexShrink: 0, marginTop: 2 }} />
-            <div style={{ fontSize: 12.5, lineHeight: 1.45 }}>
-              <strong>Assistant Mode:</strong> Local Deterministic Mode. No cloud AI provider receives personal records by default.
-            </div>
-          </div>
-          <label style={{ fontSize: 13 }}>
-            <input
-              type="checkbox"
-              checked={profile.cloudAiEnabled}
-              onChange={(e) => void onUpdateProfile({ cloudAiEnabled: e.target.checked })}
-              style={{ marginRight: 8 }}
-            />
-            Allow future BYOK cloud AI adapters (disabled by default)
-          </label>
           <div style={{ padding: 10, borderRadius: "var(--tr-radius-sm)", border: "1px solid var(--tr-border)", fontSize: 12 }}>
             Network status: <strong>{pwa.isOnline ? "Online" : "Offline"}</strong> · ADX OS Integration: <strong>Disabled</strong>
+          </div>
+
+          <div style={{ padding: 10, borderRadius: "var(--tr-radius-sm)", border: "1px solid var(--tr-border)", fontSize: 12 }}>
+            Working hours: <strong>{minToTime(profile.workingHours.startMinute)}–{minToTime(profile.workingHours.endMinute)}</strong> · Buffer: <strong>{profile.bufferMinutes}m</strong>
           </div>
         </section>
       </div>

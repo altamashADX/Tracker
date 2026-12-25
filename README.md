@@ -66,11 +66,11 @@ Implemented and verified:
 - **Optional Supabase multi-device sync** (`@tracker/sync-engine` + `supabase/migrations/001_tracker_sync.sql`): RLS-protected Postgres tables, Email/Magic Link Auth, atomic optimistic-concurrency `push_tracker_snapshot` RPC, conflict dialog (`Keep Local` / `Use Cloud` / `Backup`), and device revocation. See [`docs/architecture/SUPABASE_SETUP.md`](docs/architecture/SUPABASE_SETUP.md).
 - Deterministic priority engine, task/dependency/capture engine, scheduling engine with `Plan Diff`, and idempotent event outbox
 - Local application layer with audit log, reminder deduplication/cancellation, validated local assistant tool registry (`Cloud AI Off` by default), and 100-thread conversation retention
-- Signal Brutalism web app featuring **NOW**, **FLOW**, **ATLAS** (spatial graph + accessible list view), **ASSISTANT**, **VAULT** (**Commitments & Follow-ups** with renegotiation & reminder rotation, **Goals, Milestones & Habits** with 7-day streaks, **Notes & Decisions** with search/edit/soft-delete), **Universal Command Surface** (`Ctrl+K`), **Focus Cocoon**, **Recovery Loop**, **Day Replay**, and **Settings & Data**
+- Signal Brutalism web app featuring **NOW**, **FLOW**, **ATLAS** (spatial graph + accessible list view), **ASSISTANT** (Local Deterministic Mode + optional BYOK **Google Gemini** / **OpenAI-Compatible / Local Ollama** with device-only key storage & validated tool calls), **VAULT** (**Commitments & Follow-ups**, **Goals, Milestones & Habits**, **Notes & Decisions**), **Recurring Tasks** (`daily`/`weekdays`/`weekly`/`monthly`), **Browser Notifications & Quiet Hours**, **Universal Command Surface** (`Ctrl+K`), **Focus Cocoon**, **Recovery Loop**, **Day Replay**, and **Settings & Data**
 
 Next roadmap options:
-- Local LLM / BYOK cloud provider network adapters (Phase 3) — current assistant runs in honest Local Deterministic Mode
-- Recurring tasks, browser notifications, bundle splitting, and end-to-end sync encryption
+- Client-side end-to-end encrypted sync snapshots (AES-GCM passphrase)
+- Dedicated mobile push notifications via Web Push / VAPID server
 
 ## License
 

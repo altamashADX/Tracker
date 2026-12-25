@@ -26,6 +26,15 @@ import {
 } from "./components/Overlays";
 import { SettingsView } from "./components/SettingsView";
 import { VaultView, type VaultSection } from "./components/VaultView";
+import {
+  loadAiApiKey,
+  loadAiConfig,
+  runAssistantTurn,
+  saveAiApiKey,
+  saveAiConfig,
+  type AiProviderConfig,
+} from "./lib/aiProvider";
+import { useBrowserNotifications } from "./lib/useNotifications";
 import { usePwa } from "./lib/usePwa";
 import { useSupabaseSync } from "./lib/useSync";
 import { todayISO, useTracker } from "./lib/useTracker";
@@ -37,6 +46,8 @@ export function App() {
   const pwa = usePwa();
   const [tab, setTab] = useState<SpaceTab>("now");
   const [vaultSection, setVaultSection] = useState<VaultSection>("commitments");
+  const [aiConfig, setAiConfig] = useState<AiProviderConfig>(() => loadAiConfig());
+  const [aiApiKey, setAiApiKey] = useState<string>(() => loadAiApiKey());
   const [commandOpen, setCommandOpen] = useState(false);
   const [replayOpen, setReplayOpen] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
@@ -51,6 +62,13 @@ export function App() {
     setToast(msg);
     window.setTimeout(() => setToast((curr) => (curr === msg ? null : curr)), 3200);
   };
+
+  const notifications = useBrowserNotifications({
+    service,
+    snapshot,
+    refresh,
+    onNotice: showToast,
+  });
 
   const sync = useSupabaseSync({
     snapshot,
@@ -373,6 +391,15 @@ export function App() {
         {tab === "assistant" && (
           <AssistantView
             snapshot={snapshot}
+            aiModeLabel={
+              aiConfig.kind === "local_deterministic"
+                ? "Local Deterministic Mode · Cloud AI Off"
+                : aiConfig.kind === "gemini" && snapshot.profile.cloudAiEnabled
+                  ? `Gemini · ${aiConfig.model}`
+                  : aiConfig.kind === "openai_compatible" && snapshot.profile.cloudAiEnabled
+                    ? `BYOK · ${aiConfig.model}`
+                    : "Local Deterministic Mode · Cloud AI Off"
+            }
             activeConvId={activeConvId}
             onSelectConv={(id) => setActiveConvId(id)}
             onNewConv={async () => {
@@ -382,8 +409,16 @@ export function App() {
               return conversation.id;
             }}
             onSend={async (convId, text) => {
-              await service.sendAssistantMessage(convId, text);
+              const res = await runAssistantTurn({
+                service,
+                snapshot,
+                conversationId: convId,
+                userText: text,
+                config: aiConfig,
+                apiKey: aiApiKey,
+              });
               await refresh();
+              if (res.error) showToast(res.error);
             }}
             onExportConv={(id) => void handleExportConv(id)}
             onApplyProposal={(p) => setProposal(p)}
@@ -484,6 +519,20 @@ export function App() {
             stats={stats}
             pwa={pwa}
             sync={sync}
+            notifications={notifications}
+            aiConfig={aiConfig}
+            aiApiKey={aiApiKey}
+            onSaveAiConfig={(next, nextKey) => {
+              setAiConfig(next);
+              setAiApiKey(nextKey);
+              saveAiConfig(next);
+              saveAiApiKey(nextKey, next.persistKeyLocally);
+              showToast(
+                next.kind === "local_deterministic"
+                  ? "Switched to Local Deterministic Mode."
+                  : `Saved ${next.kind} config on this device only.`,
+              );
+            }}
             onUpdateProfile={async (patch) => {
               await service.updateProfile(patch);
               await refresh();
@@ -587,6 +636,11 @@ export function App() {
           onOverridePriority={async (lvl: PriorityLevel | null) => {
             await service.updateTask(detailTask.id, { priorityOverride: lvl });
             await refresh();
+          }}
+          onUpdateRecurrence={async (recurrence) => {
+            await service.updateTask(detailTask.id, { recurrence });
+            await refresh();
+            showToast(recurrence === "none" ? "Repeat disabled." : `Repeats ${recurrence}.`);
           }}
           onStartFocus={() => void handleStartFocus(detailTask)}
           onOpenRecovery={() => {

@@ -1,4 +1,4 @@
-import type { PriorityLevel, Task, TaskDependency } from "@tracker/domain";
+import type { PriorityLevel, Task, TaskDependency, TaskRecurrence } from "@tracker/domain";
 
 export function wouldCreateCycle(
   existing: TaskDependency[],
@@ -45,6 +45,35 @@ export function countDependentTasks(taskId: string, dependencies: TaskDependency
   return dependencies.filter((d) => d.predecessorTaskId === taskId).length;
 }
 
+export function computeNextRecurrenceDueAt(
+  baseDueAt: string | null,
+  recurrence: TaskRecurrence,
+  now = new Date(),
+): string | null {
+  if (recurrence === "none") return null;
+  const base = baseDueAt ? new Date(baseDueAt) : new Date(now);
+  if (Number.isNaN(base.getTime())) return null;
+  const next = new Date(base);
+
+  if (recurrence === "daily") {
+    next.setDate(next.getDate() + 1);
+  } else if (recurrence === "weekdays") {
+    do {
+      next.setDate(next.getDate() + 1);
+    } while (next.getDay() === 0 || next.getDay() === 6);
+  } else if (recurrence === "weekly") {
+    next.setDate(next.getDate() + 7);
+  } else if (recurrence === "monthly") {
+    const origDay = base.getDate();
+    next.setDate(1);
+    next.setMonth(next.getMonth() + 1);
+    const daysInMonth = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+    next.setDate(Math.min(origDay, daysInMonth));
+  }
+
+  return next.toISOString();
+}
+
 export interface ParsedCaptureResult {
   kind: "task" | "commitment";
   title: string;
@@ -54,6 +83,7 @@ export interface ParsedCaptureResult {
   priorityOverride: PriorityLevel | null;
   importance: number;
   urgency: number;
+  recurrence: TaskRecurrence;
   tags: string[];
   projectHint: string | null;
   counterparty: string | null;
@@ -183,6 +213,22 @@ export function parseNaturalCapture(
     ambiguityQuestion = "When should this be due? I left the due date unset rather than guessing.";
   }
 
+  // Recurrence extraction
+  let recurrence: TaskRecurrence = "none";
+  if (/\b(every weekday|weekdays)\b/i.test(sourceText)) {
+    recurrence = "weekdays";
+    extractedNotes.push("Repeats weekdays");
+  } else if (/\b(every day|daily)\b/i.test(sourceText)) {
+    recurrence = "daily";
+    extractedNotes.push("Repeats daily");
+  } else if (/\b(every week|weekly)\b/i.test(sourceText)) {
+    recurrence = "weekly";
+    extractedNotes.push("Repeats weekly");
+  } else if (/\b(every month|monthly)\b/i.test(sourceText)) {
+    recurrence = "monthly";
+    extractedNotes.push("Repeats monthly");
+  }
+
   // Clean display title while keeping full original sourceText untouched.
   let title = sourceText
     .replace(/#[a-zA-Z0-9_-]+/g, "")
@@ -190,6 +236,7 @@ export function parseNaturalCapture(
     .replace(/\b[pP][0-4]\b/g, "")
     .replace(/\b\d+(?:\.\d+)?\s*(?:h|hr|hrs|hour|hours|m|min|mins|minute|minutes)\b/gi, "")
     .replace(/\b(?:by|on|at)\s+(?:today|tonight|tomorrow|\d{4}-\d{2}-\d{2})\b/gi, "")
+    .replace(/\b(?:every\s+(?:day|weekday|week|month)|daily|weekdays|weekly|monthly)\b/gi, "")
     .replace(/\s+/g, " ")
     .replace(/[,;:\s]+$/, "")
     .trim();
@@ -205,6 +252,7 @@ export function parseNaturalCapture(
     priorityOverride,
     importance,
     urgency,
+    recurrence,
     tags,
     projectHint,
     counterparty,

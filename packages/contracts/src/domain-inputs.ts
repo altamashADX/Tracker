@@ -20,6 +20,8 @@ export const PriorityLevelSchema = z.union([
   z.literal(4),
 ]);
 
+export const TaskRecurrenceSchema = z.enum(["none", "daily", "weekdays", "weekly", "monthly"]);
+
 export const CreateTaskInputSchema = z.object({
   title: z.string().trim().min(1, "Task title is required").max(240),
   description: z.string().max(4000).optional(),
@@ -36,6 +38,8 @@ export const CreateTaskInputSchema = z.object({
   startAt: z.string().datetime({ offset: true }).nullable().optional(),
   dueAt: z.string().datetime({ offset: true }).nullable().optional(),
   deadlineHard: z.boolean().optional(),
+  recurrence: TaskRecurrenceSchema.optional(),
+  recurrenceParentId: z.string().min(1).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   source: z.enum(["user", "capture", "ai", "sample", "adx_import"]).optional(),
 });
@@ -58,6 +62,7 @@ export const UpdateTaskInputSchema = z.object({
   startAt: z.string().datetime({ offset: true }).nullable().optional(),
   dueAt: z.string().datetime({ offset: true }).nullable().optional(),
   deadlineHard: z.boolean().optional(),
+  recurrence: TaskRecurrenceSchema.optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
   archivedReason: z.string().max(500).nullable().optional(),
 });

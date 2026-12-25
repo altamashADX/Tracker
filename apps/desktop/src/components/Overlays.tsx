@@ -329,6 +329,7 @@ export function TaskDetailModal({
   snapshot,
   onClose,
   onOverridePriority,
+  onUpdateRecurrence,
   onStartFocus,
   onOpenRecovery,
   onToggleComplete,
@@ -337,6 +338,7 @@ export function TaskDetailModal({
   snapshot: TrackerSnapshotData;
   onClose: () => void;
   onOverridePriority: (level: PriorityLevel | null) => void;
+  onUpdateRecurrence: (recurrence: "none" | "daily" | "weekdays" | "weekly" | "monthly") => void;
   onStartFocus: () => void;
   onOpenRecovery: () => void;
   onToggleComplete: () => void;
@@ -395,6 +397,23 @@ export function TaskDetailModal({
               Auto (P{task.prioritySuggested})
             </button>
           </div>
+        </div>
+
+        <div style={{ marginTop: 16 }}>
+          <div className="mono-meta" style={{ marginBottom: 8 }}>Repeat schedule:</div>
+          <select
+            className="select"
+            id="task-recurrence-select"
+            style={{ maxWidth: 200 }}
+            value={task.recurrence ?? "none"}
+            onChange={(e) => onUpdateRecurrence(e.target.value as "none" | "daily" | "weekdays" | "weekly" | "monthly")}
+          >
+            <option value="none">Does not repeat</option>
+            <option value="daily">Daily</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
         </div>
 
         {subtasks.length > 0 && (
@@ -489,6 +508,7 @@ export function UniversalCommandModal({
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
               {preview.priorityOverride !== null && <PriorityBadge level={preview.priorityOverride} />}
               {preview.dueAt && <span className="tag lime">Due {preview.dueAt.slice(0, 16).replace("T", " ")}</span>}
+              {preview.recurrence !== "none" && <span className="tag ai">↻ {preview.recurrence}</span>}
               {preview.tags.map((tag) => (
                 <span className="tag" key={tag}>#{tag}</span>
               ))}

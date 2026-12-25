@@ -51,6 +51,7 @@ import { applyPriorityToTask } from "@tracker/priority-engine";
 import type { TrackerStore } from "@tracker/repositories";
 import { detectScheduleConflicts, generateScheduleProposal } from "@tracker/scheduling-engine";
 import {
+  computeNextRecurrenceDueAt,
   countDependentTasks,
   getBlockingPredecessorIds,
   parseNaturalCapture,
@@ -202,6 +203,8 @@ export class TrackerService {
       startAt: input.startAt ?? null,
       dueAt: input.dueAt ?? null,
       deadlineHard: input.deadlineHard ?? false,
+      recurrence: input.recurrence ?? "none",
+      recurrenceParentId: input.recurrenceParentId ?? null,
       tags: input.tags ?? [],
       source: input.source ?? (actor === "ai" ? "ai" : "user"),
       archivedReason: null,
@@ -277,6 +280,38 @@ export class TrackerService {
     });
 
     if (updated.status === "completed" && existing.status !== "completed") {
+      // Safe recurrence materialisation (TSK-009): spawn at most one next occurrence per completed parent
+      const rec = updated.recurrence ?? "none";
+      if (rec !== "none") {
+        const currentTasks = await this.store.listTasks();
+        const alreadySpawned = currentTasks.some((t) => !t.deletedAt && t.recurrenceParentId === updated.id);
+        if (!alreadySpawned) {
+          const nextDueAt = computeNextRecurrenceDueAt(updated.dueAt, rec);
+          await this.createTask(
+            {
+              title: updated.title,
+              description: updated.description,
+              sourceText: updated.sourceText,
+              projectId: updated.projectId,
+              parentTaskId: updated.parentTaskId,
+              goalId: updated.goalId,
+              priorityOverride: updated.priorityOverride,
+              importance: updated.importance,
+              urgency: updated.urgency,
+              consequence: updated.consequence,
+              estimatedMinutes: updated.estimatedMinutes,
+              dueAt: nextDueAt,
+              deadlineHard: updated.deadlineHard,
+              recurrence: rec,
+              recurrenceParentId: updated.id,
+              tags: updated.tags,
+              source: "user",
+              status: "ready",
+            },
+            "system",
+          );
+        }
+      }
       await this.recalculateTaskPriorities();
       await this.emitDomainEvent("TASK_COMPLETED", { taskId: updated.id }, `complete:${updated.id}:${updated.revision}`);
     } else {
@@ -329,6 +364,7 @@ export class TrackerService {
         priorityOverride: parsed.priorityOverride,
         importance: parsed.importance,
         urgency: parsed.urgency,
+        recurrence: parsed.recurrence,
         tags: parsed.tags,
         source: "capture",
         status: "ready",
@@ -715,6 +751,71 @@ export class TrackerService {
       }
     }
     return cancelled;
+  }
+
+  async markReminderDelivered(reminderId: string, errorMessage?: string): Promise<Reminder | null> {
+    const all = await this.store.listReminders();
+    const existing = all.find((r) => r.id === reminderId);
+    if (!existing) return null;
+    const next: Reminder = {
+      ...existing,
+      status: errorMessage ? "failed" : "delivered",
+      deliveryAttempts: existing.deliveryAttempts + 1,
+      lastError: errorMessage ?? null,
+      updatedAt: nowIso(),
+    };
+    await this.store.saveReminder(next);
+    return next;
+  }
+
+  async acknowledgeReminder(reminderId: string): Promise<Reminder | null> {
+    const all = await this.store.listReminders();
+    const existing = all.find((r) => r.id === reminderId);
+    if (!existing) return null;
+    const next: Reminder = { ...existing, status: "acknowledged", updatedAt: nowIso() };
+    await this.store.saveReminder(next);
+    return next;
+  }
+
+  async saveAssistantExchange(input: {
+    conversationId: string;
+    userText: string;
+    assistantText: string;
+    providerMode: Message["providerMode"];
+    structuredPayload?: Record<string, unknown> | null;
+  }): Promise<{ userMessage: Message; assistantMessage: Message }> {
+    const userMessage: Message = {
+      id: createId("msg"),
+      conversationId: input.conversationId,
+      role: "user",
+      content: input.userText.trim(),
+      providerMode: input.providerMode,
+      structuredPayload: null,
+      createdAt: nowIso(),
+    };
+    await this.store.saveMessage(userMessage);
+
+    const assistantMessage: Message = {
+      id: createId("msg"),
+      conversationId: input.conversationId,
+      role: "assistant",
+      content: input.assistantText,
+      providerMode: input.providerMode,
+      structuredPayload: input.structuredPayload ?? null,
+      createdAt: nowIso(),
+    };
+    await this.store.saveMessage(assistantMessage);
+
+    const convs = await this.store.listConversations();
+    const conv = convs.find((c) => c.id === input.conversationId);
+    if (conv) {
+      await this.store.saveConversation({
+        ...conv,
+        title: conv.title === "New conversation" ? input.userText.trim().slice(0, 48) : conv.title,
+        updatedAt: nowIso(),
+      });
+    }
+    return { userMessage, assistantMessage };
   }
 
   async createNote(

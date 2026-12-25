@@ -4,6 +4,7 @@ import type { ScheduleProposal, TrackerSnapshotData } from "@tracker/domain";
 
 interface AssistantViewProps {
   snapshot: TrackerSnapshotData;
+  aiModeLabel: string;
   activeConvId: string | null;
   onSelectConv: (id: string) => void;
   onNewConv: () => Promise<string>;
@@ -23,6 +24,7 @@ const PROMPTS = [
 
 export function AssistantView({
   snapshot,
+  aiModeLabel,
   activeConvId,
   onSelectConv,
   onNewConv,
@@ -74,7 +76,7 @@ export function AssistantView({
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span className="tag ai" id="ai-mode-badge">
-            <ShieldCheck size={12} /> Local Deterministic Mode · Cloud AI Off
+            <ShieldCheck size={12} /> {aiModeLabel}
           </span>
           <span className="mono-meta">
             {conversations.length} / {snapshot.profile.conversationRetentionLimit} threads
